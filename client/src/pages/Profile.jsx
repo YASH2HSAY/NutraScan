@@ -60,36 +60,52 @@ export default function Profile() {
 
   if (loading) return <p>Loading...</p>;
 
-  return (
+    return (
     <form onSubmit={save}>
-      <h2>My health profile</h2>
+      <h1>My health</h1>
+      <p className="muted">Choose what applies to you. Ratings adjust and allergy alerts switch on.</p>
 
-      <h3>Health conditions</h3>
-      {CONDITIONS.map((c) => (
-        <label key={c.id} style={{ display: 'block' }}>
-          <input type="checkbox" checked={conditions.includes(c.id)}
-                 onChange={() => toggle(conditions, setConditions, c.id)} /> {c.label}
-        </label>
-      ))}
+      <section className="card block">
+        <h3>Health conditions</h3>
+        <div className="chips">
+          {CONDITIONS.map((c) => (
+            <button type="button" key={c.id} aria-pressed={conditions.includes(c.id)}
+                    className={`chip ${conditions.includes(c.id) ? 'on' : ''}`}
+                    onClick={() => toggle(conditions, setConditions, c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </section>
 
-      <h3>Allergies</h3>
-      {ALLERGENS.map((a) => (
-        <label key={a.id} style={{ display: 'block' }}>
-          <input type="checkbox" checked={allergens.includes(a.id)}
-                 onChange={() => toggle(allergens, setAllergens, a.id)} /> {a.label}
-        </label>
-      ))}
+      <section className="card block">
+        <h3>Allergies</h3>
+        <div className="chips">
+          {ALLERGENS.map((a) => (
+            <button type="button" key={a.id} aria-pressed={allergens.includes(a.id)}
+                    className={`chip ${allergens.includes(a.id) ? 'on' : ''}`}
+                    onClick={() => toggle(allergens, setAllergens, a.id)}>
+              {a.label}
+            </button>
+          ))}
+        </div>
+      </section>
 
-      <h3>Diet</h3>
-      <label>
-        <input type="checkbox" checked={vegetarian}
-               onChange={(e) => setVegetarian(e.target.checked)} /> Vegetarian
-      </label>
+      <section className="card block">
+        <h3>Diet</h3>
+        <div className="chips">
+          <button type="button" aria-pressed={vegetarian}
+                  className={`chip ${vegetarian ? 'on' : ''}`}
+                  onClick={() => setVegetarian(!vegetarian)}>
+            Vegetarian
+          </button>
+        </div>
+      </section>
 
-      <p><button>Save profile</button></p>
-      {message && <p style={{ color: 'green' }}>{message}</p>}
-      {error && <p style={{ color: 'crimson' }}>{error}</p>}
-      <p style={{ fontSize: 12, color: '#666' }}>
+      <button className="btn">Save profile</button>
+      {message && <p className="success">{message}</p>}
+      {error && <p className="error">{error}</p>}
+      <p className="fineprint">
         Ratings are an informational guide, not medical advice. Always check the label if you have allergies.
       </p>
     </form>

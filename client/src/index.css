@@ -19,8 +19,9 @@
 }
 
 /* ---------- Dark mode: only the values change ---------- */
+/* Dark when the phone is dark, unless the user forced light */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #12141A;  --card: #1B1F27;  --text: #F2F3F5;
     --muted: #9AA1AD;  --border: #2A2F3A;
     --brand: #5B9CFF;  --brand-text: #0B1220;  --link: #7DB2FF;
@@ -28,6 +29,16 @@
     --warn-bg: #2B2416;   --warn-text: #F2C879;
   }
 }
+/* Dark when the user forced dark */
+:root[data-theme='dark'] {
+  --bg: #12141A;  --card: #1B1F27;  --text: #F2F3F5;
+  --muted: #9AA1AD;  --border: #2A2F3A;
+  --brand: #5B9CFF;  --brand-text: #0B1220;  --link: #7DB2FF;
+  --avoid-bg: #3A1618;  --avoid-text: #FFB4B4;
+  --warn-bg: #2B2416;   --warn-text: #F2C879;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark']  { color-scheme: dark; }
 
 /* ---------- Base ---------- */
 * { box-sizing: border-box; }
@@ -113,10 +124,53 @@ summary { cursor: pointer; font-weight: 600; }
   box-shadow: 0 6px 16px rgba(0, 113, 227, 0.35);
 }
 
-/* ---------- Laptops: top links instead of the bottom bar ---------- */
+/* ---------- Laptops: top links, plus a floating Scan button ---------- */
 @media (min-width: 800px) {
-  .bottomnav { display: none; }
   .topnav { display: flex; }
   .email { display: inline; }
-  .page { padding-bottom: 40px; padding-top: 32px; }
+  .page { padding-top: 32px; padding-bottom: 110px; }   /* room so the button never covers content */
+
+  .bottomnav {
+    background: none; border-top: none;
+    justify-content: flex-end; padding: 0 28px 24px;
+    pointer-events: none;                    /* the empty bar must not block clicks */
+  }
+  .bottomnav a:not(.scan-fab) { display: none; }
+  .bottomnav .scan-fab { margin-top: 0; pointer-events: auto; }
 }
+
+/* ---------- Chips (Profile) ---------- */
+.block { margin: 14px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.chip {
+  padding: 10px 16px; border-radius: 999px; font: inherit; font-weight: 500; cursor: pointer;
+  background: var(--card); color: var(--text); border: 1px solid var(--border);
+}
+.chip.on { background: var(--brand); color: var(--brand-text); border-color: var(--brand); }
+.chip:focus-visible { outline: 3px solid var(--focus); }
+.success { color: var(--good); font-weight: 600; }
+
+/* ---------- History ---------- */
+.stack { display: grid; gap: 10px; margin-top: 14px; }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px; }
+.thumb { width: 52px; height: 52px; object-fit: contain; border-radius: 8px; background: #fff; }
+.grow { flex: 1; min-width: 0; }
+.grow strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small { font-size: 13px; }
+.pill {
+  min-width: 52px; padding: 8px 10px; border-radius: 12px; color: #fff;
+  text-align: center; font-weight: 800; font-size: 18px;
+}
+/* ---------- Insights ---------- */
+.insight { margin: 14px 0; }
+.insight h3 { font-size: 15px; margin-bottom: 6px; }
+.insight ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.insight li { padding-left: 18px; position: relative; }
+.insight li::before { content: ''; position: absolute; left: 0; top: 0.55em; width: 8px; height: 8px; border-radius: 50%; }
+.insight-watch li::before { background: var(--poor); }
+.insight-good li::before { background: var(--excellent); }
+/* ---------- Scanner ---------- */
+.scanner { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; aspect-ratio: 3 / 4; max-height: 70vh; margin: 14px auto; }
+.scanner video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.scanner-frame { position: absolute; inset: 32% 10%; border: 3px solid rgba(255, 255, 255, 0.95); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.scanner-hint { position: absolute; left: 0; right: 0; bottom: 14px; margin: 0; text-align: center; color: #fff; font-size: 14px; }

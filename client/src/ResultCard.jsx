@@ -1,6 +1,7 @@
 export default function ResultCard({ result }) {
   const { product, rating } = result;
   const { general, personal, safety, final } = rating;
+  const { watchOut, goodPoints } = rating.insights;
 
   const estimated = general.confidence !== 'high';
   const alerts = safety ? safety.alerts : [];
@@ -39,6 +40,19 @@ export default function ResultCard({ result }) {
         <p className="note">Could not check (missing data): {unchecked.join(', ')}</p>
       )}
 
+            {watchOut.length > 0 && (
+        <section className="insight insight-watch">
+          <h3>Watch out</h3>
+          <ul>{watchOut.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        </section>
+      )}
+      {goodPoints.length > 0 && (
+        <section className="insight insight-good">
+          <h3>Good points</h3>
+          <ul>{goodPoints.map((t, i) => <li key={i}>{t}</li>)}</ul>
+        </section>
+      )}
+
       {!personal && (
         <p className="muted">
           This is the general rating. Log in and set your health profile for a personalised one.
@@ -46,7 +60,7 @@ export default function ResultCard({ result }) {
       )}
 
       <details>
-        <summary>Why this score?</summary>
+        <summary>Technical details</summary>
         <p><strong>General rating: {general.score === null ? 'n/a' : general.score}</strong></p>
         <ul>{general.breakdown.map((line, i) => <li key={i}>{line}</li>)}</ul>
         {personal && personal.breakdown.length > 0 && (

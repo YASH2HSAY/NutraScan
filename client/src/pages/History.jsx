@@ -16,26 +16,30 @@ export default function History() {
   }, [token]);
 
   if (loading) return <p>Loading...</p>;
-  if (error) return <p style={{ color: 'crimson' }}>{error}</p>;
+  if (error) return <p className="error">{error}</p>;
 
-  return (
+    return (
     <div>
-      <h2>My scans</h2>
-      {scans.length === 0 && <p>No scans yet. Look up a product on the home page.</p>}
-      {scans.map((s) => (
-        <div key={s._id} style={{ borderBottom: '1px solid #ddd', padding: '8px 0' }}>
-          <strong>{s.name}</strong> <span>{s.brand}</span>
-          <div>
-            Score: {s.score} ({s.band})
-            {s.safetyLevel && s.safetyLevel !== 'ok' && (
-              <span style={{ color: s.safetyLevel === 'avoid' ? 'crimson' : 'darkorange' }}>
-                {' '}· {s.safetyLevel}
-              </span>
-            )}
+      <h1>History</h1>
+      {scans.length === 0 && <p className="muted">No scans yet. Check a product on the home page.</p>}
+      <div className="stack">
+        {scans.map((s) => (
+          <div key={s._id} className="card row">
+            {s.imageUrl && <img className="thumb" src={s.imageUrl} alt="" />}
+            <div className="grow">
+              <strong>{s.name}</strong>
+              <div className="muted small">{s.brand}</div>
+              <div className="fineprint">
+                {new Date(s.createdAt).toLocaleDateString()}
+                {s.safetyLevel && s.safetyLevel !== 'ok' && ` · ${s.safetyLevel}`}
+              </div>
+            </div>
+            <div className={`pill band-${(s.band || 'unknown').toLowerCase()}`}>
+              {s.score === null ? '?' : s.score}
+            </div>
           </div>
-          <small>{new Date(s.createdAt).toLocaleString()}</small>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
