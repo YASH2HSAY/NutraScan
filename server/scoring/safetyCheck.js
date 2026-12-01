@@ -25,8 +25,9 @@ function safetyCheck(product, profile) {
     }
   }
 
-  // 2. Fail-safe: the user has allergies but we have NO data to check against
-  const noData = contains.length === 0 && traces.length === 0 && !product.ingredientsText;
+  // No usable allergen information: either the data is empty, or the product was typed in by a user
+  const noData = product.allergenDataUnknown === true ||
+    (contains.length === 0 && traces.length === 0 && !product.ingredientsText);
   if (userAllergens.length > 0 && noData) {
     raise('warning', 'No allergen or ingredient data: could not check your allergies');
   }

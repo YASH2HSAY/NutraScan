@@ -6,11 +6,15 @@ export async function api(path, { method = 'GET', body, token } = {}) {
     method,
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),   // only if logged in
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await res.json().catch(() => ({}));            // tolerate an empty body
-  if (!res.ok) throw new Error(data.error || 'Something went wrong');
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || 'Something went wrong');
+    err.status = res.status;               // lets callers tell a 404 from other errors
+    throw err;
+  }
   return data;
 }

@@ -53,3 +53,9 @@ test('avoid beats warning when both apply', () => {
   expect(r.level).toBe('avoid');
   expect(r.alerts.length).toBe(2);   // both problems are still reported
 });
+
+test('user-entered product: allergic user gets a warning even with ingredients listed', () => {
+  const r = safetyCheck(p({ allergenDataUnknown: true, ingredientsText: 'wheat, sugar' }),
+                        { allergens: ['en:peanuts'] });
+  expect(r.level).toBe('warning');
+});

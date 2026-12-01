@@ -34,6 +34,11 @@ const authLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
 });
 
+// Never let browsers reuse API answers: ratings depend on the logged-in user
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use('/api', apiLimiter);
 app.use('/api/auth', authLimiter);
 app.use('/api/auth', require('./routes/auth')); 
@@ -46,6 +51,8 @@ const { rateProduct } = require('./scoring/rate');
 const { optionalAuth } = require('./middleware/auth');
 const User = require('./models/User');
 const ScanHistory = require('./models/ScanHistory');
+app.use('/api/custom-rate', require('./routes/customRate'));
+app.use('/api/parse-label', require('./routes/parseLabel'));
 
 
 
@@ -53,6 +60,13 @@ const ScanHistory = require('./models/ScanHistory');
 app.get('/',(req,res)=> {
     res.json({message: 'Scanwise API is running'});
 });
+
+// Does this product have anything we can rate?
+function hasUsableData(p) {
+  const n = p.nutrition || {};
+  return Boolean(p.nutriScore) || Boolean(p.nova) ||
+    Object.values(n).some((v) => typeof v === 'number');
+}
 
 app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
   const { barcode } = req.params;
@@ -63,7 +77,13 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
 
   try {
     let source = 'cache';
-    let product = await Product.findOne({ barcode });       // 1. try our database
+        let product = await Product.findOne({ barcode });       // 1. try our database
+
+    // An empty record cached earlier is useless: forget it and treat it as not found
+    if (product && !hasUsableData(product.toObject())) {
+      await Product.deleteOne({ barcode });
+      product = null;
+    }
 
     if (!product) {                                         // 2. not cached: ask Open Food Facts
       source = 'openfoodfacts';
@@ -77,7 +97,11 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
       if (data.status !== 1) {
         return res.status(404).json({ error: 'Product not found' });
       }
-      product = await Product.create(normalizeProduct(data.product, barcode));
+      const clean = normalizeProduct(data.product, barcode);
+      if (!hasUsableData(clean)) {                          // found, but empty: nothing to rate
+        return res.status(404).json({ error: 'Product not found' });
+      }
+      product = await Product.create(clean);
     }
 
     
