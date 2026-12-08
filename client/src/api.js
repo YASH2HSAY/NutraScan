@@ -11,9 +11,16 @@ export async function api(path, { method = 'GET', body, token } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+
   if (!res.ok) {
+    // A token was sent and rejected: it has expired, so clear it and ask for a fresh login
+    if (res.status === 401 && token) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('email');
+      window.location.assign('/login');
+    }
     const err = new Error(data.error || 'Something went wrong');
-    err.status = res.status;               // lets callers tell a 404 from other errors
+    err.status = res.status;
     throw err;
   }
   return data;

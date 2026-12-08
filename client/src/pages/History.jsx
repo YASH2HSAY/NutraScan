@@ -1,3 +1,4 @@
+import { formatRating } from '../score';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
@@ -35,7 +36,7 @@ export default function History() {
               </div>
             </div>
             <div className={`pill band-${(s.band || 'unknown').toLowerCase()}`}>
-              {s.score === null ? '?' : s.score}
+               {formatRating(s.score)}
             </div>
           </div>
         ))}

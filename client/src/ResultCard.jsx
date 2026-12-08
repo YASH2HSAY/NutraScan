@@ -1,3 +1,5 @@
+import { formatRating } from './score';
+
 export default function ResultCard({ result }) {
   const { product, rating } = result;
   const { general, personal, safety, final } = rating;
@@ -18,7 +20,8 @@ export default function ResultCard({ result }) {
       </div>
 
       <div className={`score band-${final.band.toLowerCase()}`}>
-        <span className="score-num">{final.score === null ? '?' : final.score}</span>
+        <span className="score-num">{formatRating(final.score)}</span>
+        <span className="score-out">/ 5</span>
         <span className="score-band">{final.band}</span>
       </div>
 
@@ -40,16 +43,17 @@ export default function ResultCard({ result }) {
         <p className="note">Could not check (missing data): {unchecked.join(', ')}</p>
       )}
 
-            {watchOut.length > 0 && (
-        <section className="insight insight-watch">
+      {watchOut.length > 0 && (
+        <section className="insight">
           <h3>Watch out</h3>
-          <ul>{watchOut.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <ul className="watch">{watchOut.map((t, i) => <li key={i}>{t}</li>)}</ul>
         </section>
       )}
+
       {goodPoints.length > 0 && (
-        <section className="insight insight-good">
+        <section className="insight">
           <h3>Good points</h3>
-          <ul>{goodPoints.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <ul className="good">{goodPoints.map((t, i) => <li key={i}>{t}</li>)}</ul>
         </section>
       )}
 
@@ -61,7 +65,7 @@ export default function ResultCard({ result }) {
 
       <details>
         <summary>Technical details</summary>
-        <p><strong>General rating: {general.score === null ? 'n/a' : general.score}</strong></p>
+        <p><strong>General rating: {general.score === null ? 'n/a' : `${general.score} out of 100`}</strong></p>
         <ul>{general.breakdown.map((line, i) => <li key={i}>{line}</li>)}</ul>
         {personal && personal.breakdown.length > 0 && (
           <>

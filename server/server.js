@@ -3,16 +3,32 @@ if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET is missing in .env');
   process.exit(1);
 }
+
+const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./config/db');
-const express = require('express');
+const Product = require('./models/Product');
+const User = require('./models/User');
+const ScanHistory = require('./models/ScanHistory');
+const normalizeProduct = require('./services/normalizeProduct');
+const { hasUsableData } = require('./services/hasUsableData');
+const { rateProduct } = require('./scoring/rate');
+const { optionalAuth } = require('./middleware/auth');
+
 const app = express();
+const PORT = process.env.PORT || 5000;
+
 app.use(helmet());                                       // safe security headers
 
 // Allow only our own frontend to call this API from a browser
-app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
+const allowedOrigins = [
+  process.env.CLIENT_ORIGIN,
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+].filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));
 
 app.use(express.json({ limit: '10kb' }));                // read JSON bodies, reject huge ones
 
@@ -20,7 +36,7 @@ app.use(express.json({ limit: '10kb' }));                // read JSON bodies, re
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
-  standardHeaders: true,           // tell the client its remaining quota
+  standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try again later.' },
 });
@@ -34,39 +50,26 @@ const authLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
 });
 
+app.use('/api', apiLimiter);
+app.use('/api/auth', authLimiter);
+
 // Never let browsers reuse API answers: ratings depend on the logged-in user
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
-app.use('/api', apiLimiter);
-app.use('/api/auth', authLimiter);
-app.use('/api/auth', require('./routes/auth')); 
+
+// ---------- Routes ----------
+app.use('/api/auth', require('./routes/auth'));
 app.use('/api/profile', require('./routes/profile'));
-app.use('/api/history', require('./routes/history'));         
-const PORT = process.env.PORT || 5000;
-const Product = require('./models/Product');
-const normalizeProduct = require('./services/normalizeProduct');
-const { rateProduct } = require('./scoring/rate');
-const { optionalAuth } = require('./middleware/auth');
-const User = require('./models/User');
-const ScanHistory = require('./models/ScanHistory');
+app.use('/api/history', require('./routes/history'));
 app.use('/api/custom-rate', require('./routes/customRate'));
 app.use('/api/parse-label', require('./routes/parseLabel'));
+app.use('/api/browse', require('./routes/browse'));
 
-
-
-
-app.get('/',(req,res)=> {
-    res.json({message: 'Scanwise API is running'});
+app.get('/', (req, res) => {
+  res.json({ message: 'Scanwise API is running' });
 });
-
-// Does this product have anything we can rate?
-function hasUsableData(p) {
-  const n = p.nutrition || {};
-  return Boolean(p.nutriScore) || Boolean(p.nova) ||
-    Object.values(n).some((v) => typeof v === 'number');
-}
 
 app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
   const { barcode } = req.params;
@@ -77,7 +80,7 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
 
   try {
     let source = 'cache';
-        let product = await Product.findOne({ barcode });       // 1. try our database
+    let product = await Product.findOne({ barcode });       // 1. try our database
 
     // An empty record cached earlier is useless: forget it and treat it as not found
     if (product && !hasUsableData(product.toObject())) {
@@ -104,8 +107,7 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
       product = await Product.create(clean);
     }
 
-    
-        // Load the logged-in user's saved profile (null if anonymous)
+    // 3. Rate it (personalised if the user is logged in)
     let profile = null;
     if (req.userId) {
       const user = await User.findById(req.userId);
@@ -131,6 +133,7 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
         console.error('Could not save history:', error.message);
       }
     }
+
     res.json({ source, product, rating });
   } catch (error) {
     console.error('Product lookup error:', error.message, '| cause:', error.cause);
@@ -139,6 +142,6 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
 });
 
 connectDB();
-app.listen(PORT, ()=> {
-    console.log(`Server is running on http://localhost:${PORT}`);
+app.listen(PORT, () => {
+  console.log(`Server is running on http://localhost:${PORT}`);
 });
