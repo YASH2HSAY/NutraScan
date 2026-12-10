@@ -81,7 +81,8 @@ router.get('/top', optionalAuth, async (req, res) => {
     const results = rows
       .map((r) => byCode.get(r._id))
       .filter((p) => p && hasUsableData(p))
-      .map((p) => summarize(p, profile));
+      .map((p) => summarize(p, profile))
+      .filter((s) => s.score !== null);          // CHANGED: lists only show products we could rate
     res.json({ results });
   } catch (err) {
     console.error('Top scanned error:', err.message);

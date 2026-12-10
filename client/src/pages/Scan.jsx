@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Scanner from '../Scanner';
 import LabelForm from '../LabelForm';
 import ResultCard from '../ResultCard';
@@ -8,25 +8,15 @@ import { useAuth } from '../AuthContext';
 
 export default function Scan() {
   const { token } = useAuth();
-  const [params, setParams] = useSearchParams();   // reads the part of the URL after "?"
-  const [mode, setMode] = useState('home');        // 'home', 'camera' or 'type'
+  const navigate = useNavigate();
+  const [mode, setMode] = useState('camera');     // 'camera' or 'type'
   const [typed, setTyped] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-  const [missing, setMissing] = useState(null);    // a barcode we could not find
+  const [missing, setMissing] = useState(null);   // a barcode we could not find
   const [error, setError] = useState('');
 
   const showInput = !loading && !result && !missing;
-
-  // The round bottom-bar button links to /?scan=1: open the camera, then tidy the URL
-  useEffect(() => {
-    if (params.get('scan')) {
-      reset();
-      setMode('camera');
-      setParams({}, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
 
   // Both the camera and the typed box end up here
   async function lookup(code) {
@@ -37,7 +27,7 @@ export default function Scan() {
     try {
       setResult(await api(`/api/product/${code}`, { token }));
     } catch (err) {
-      if (err.status === 404) setMissing(code);    // not found: offer the label form
+      if (err.status === 404) setMissing(code);   // not found: offer the label form
       else setError(err.message);
     } finally {
       setLoading(false);
@@ -49,7 +39,7 @@ export default function Scan() {
     setMissing(null);
     setError('');
     setTyped('');
-    setMode('home');
+    setMode('camera');
   }
 
   function submitTyped(e) {
@@ -59,22 +49,13 @@ export default function Scan() {
 
   return (
     <div>
-      {showInput && mode === 'home' && (
-        <div className="hero">
-          <h1>Check a product</h1>
-          <p className="muted">Scan a barcode to see how it rates for you.</p>
-          <button className="btn btn-big" onClick={() => setMode('camera')}>Scan a product</button>
-          <button className="linkbtn" onClick={() => setMode('type')}>Or type the barcode</button>
-        </div>
-      )}
-
       {showInput && mode === 'camera' && (
         <>
           <h1>Scan a product</h1>
           <Scanner onDetect={lookup} />
           <div className="actions">
             <button className="linkbtn" onClick={() => setMode('type')}>Type the barcode instead</button>
-            <button className="linkbtn muted" onClick={() => setMode('home')}>Cancel</button>
+            <button className="linkbtn muted" onClick={() => navigate('/')}>Cancel</button>
           </div>
         </>
       )}
@@ -89,7 +70,7 @@ export default function Scan() {
           </form>
           <div className="actions">
             <button className="linkbtn" onClick={() => setMode('camera')}>Use the camera instead</button>
-            <button className="linkbtn muted" onClick={() => setMode('home')}>Back</button>
+            <button className="linkbtn muted" onClick={() => navigate('/')}>Cancel</button>
           </div>
         </>
       )}
