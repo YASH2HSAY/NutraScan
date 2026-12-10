@@ -1,79 +1,107 @@
 # Scanwise: Architecture and How It Works
 
-This document describes the system design and the working of each component. It is updated whenever the design changes. (Sections marked *planned* are not built yet.)
+This document describes the system design and the working of each component. It is updated whenever the design changes. Items marked *planned* are not built yet.
 
 ## 1. System overview
 
 ```
-                        +--------------------+
-                        |  Open Food Facts   |
-                        |  (external data)   |
-                        +---------^----------+
-                                  |
-+-----------+   HTTPS   +---------+----------+   Mongoose   +---------------+
-|  Browser  +---------->|  Node + Express    +------------->| MongoDB Atlas |
-|  (React)  |<----------+  API server        |<-------------+ users, scans, |
-+-----+-----+           +----+----------+----+              | products      |
-      |                      |          |                   +---------------+
-      | Tesseract.js         |          |
-      | (OCR, in browser)    |          +--> AI service (planned): vision LLM
-      v                      |                for label reading + explanations
-  Camera / barcode           |
-  (BarcodeDetector / ZXing)  +--> ML service (planned): ingredient model
-                                  predicting NOVA / Nutri-Score band
+                          +--------------------+
+                          |  Open Food Facts   |
+                          |  (external data)   |
+                          +---------^----------+
+                                    |  product lookup, name search
++-------------+   HTTPS   +---------+----------+   Mongoose   +----------------+
+|   Browser   +---------->|   Node + Express   +------------->| MongoDB Atlas  |
+|   (React)   |<----------+   API server       |<-------------+ users, history,|
++------+------+           +--------------------+              | products,      |
+       |                                                      | search log     |
+       | in the browser                                       +----------------+
+       |  - barcode decoding (ZXing)
+       |  - label reading (Tesseract.js)
+       +  - light / dark theme
 ```
+
+The browser never talks to the database or to Open Food Facts directly. Everything goes through our API, which validates input, caches, scores and applies the user's profile.
 
 ## 2. Components
 
 | Component | Technology | Responsibility | Status |
 |-----------|-----------|----------------|--------|
-| Client | React, Vite, React Router | UI, camera scan, OCR, user flows | planned |
-| API server | Node.js, Express | Routes, auth, validation, proxy to Open Food Facts | planned |
-| Scoring module | Plain JS (Jest tested) | Deterministic 0-100 rating and personal adjustments | planned |
-| Database | MongoDB Atlas, Mongoose | Users, scan history, cached and user-added products | planned |
-| Auth | bcrypt, JWT | Password hashing, protected routes | planned |
-| Label AI | Vision LLM via backend (key hidden), Tesseract.js fallback | Read nutrition table and ingredients from a photo | planned |
-| ML estimator | Python (scikit-learn), trained on Open Food Facts | Predict NOVA / Nutri-Score band from ingredients | planned |
-| Explainer | LLM, grounded on the computed breakdown | Plain-language "why this score" | planned |
+| Client | React, Vite, React Router | Screens, camera scanning, label photo reading, theme | built |
+| API server | Node.js, Express | Routes, validation, caching, proxy to Open Food Facts | built |
+| Scoring module | Plain JavaScript, Jest tests | General score, personal score, safety check, insights, combined rating | built |
+| Database | MongoDB Atlas, Mongoose | Users, scan history, cached products, search log | built |
+| Authentication | bcryptjs, JWT | Password hashing, tokens, protected routes | built |
+| Security layer | helmet, CORS allow-list, rate limiting, body size limit | Protect the API | built |
+| Label reader | Tesseract.js (in the browser), server-side parser | Photo to nutrition values and ingredients | built |
+| Installable app (PWA) | manifest, service worker | Home-screen install | planned |
+| Deployment | Vercel (client), Render (API), Atlas (database) | Public hosting | planned |
+| ML estimator, AI explanations | See "Future work" in the progress log | | not started |
 
-## 3. Request flow: barcode scan
+## 3. API endpoints
 
-1. Browser decodes the barcode number from the camera.
-2. Client calls `GET /api/product/:barcode`.
-3. Server checks the MongoDB cache. If found, returns it.
-4. If not, server calls Open Food Facts, normalises the response, stores it in the cache.
-5. Scoring module computes the general score, and the personal score if the user is logged in.
-6. Server returns product, score, breakdown and alerts. Client renders them.
-7. If the product is not found, the client starts the label-photo flow (section 4).
+| Method | URL | Login | Purpose |
+|--------|-----|-------|---------|
+| GET | `/api/product/:barcode` | optional | Product by barcode, with rating (personalised when logged in) |
+| POST | `/api/custom-rate` | optional | Rate a product from label values entered by the user |
+| POST | `/api/parse-label` | no | Turn OCR text into label values |
+| GET | `/api/browse/search?q=` | optional | Search by name (our database first, then Open Food Facts) |
+| GET | `/api/browse/top` | optional | Most scanned products (aggregate counts only) |
+| GET | `/api/browse/picks` | optional | Well-graded products, checked against the user's profile |
+| POST | `/api/auth/signup`, `/api/auth/login` | no | Create an account, get a token |
+| GET, PUT | `/api/profile` | required | Read and save the health profile |
+| GET | `/api/history` | required | The user's last scans |
 
-## 4. Request flow: product not found (label photo)
+## 4. Request flow: barcode scan
 
-1. User photographs the nutrition table and ingredients.
-2. Image goes to the label AI (vision model, with Tesseract.js fallback) which returns structured values.
-3. User reviews and corrects values in an edit screen.
-4. Scoring module rates it. If a nutrition table was read: high confidence. If ingredients only: ML estimator is used and the result carries an "Estimated" badge.
-5. Product is saved to the user-added products collection.
+1. The browser decodes the barcode number from the camera (or the user types it).
+2. The client calls `GET /api/product/:barcode`, with the token if logged in.
+3. The server validates the barcode (8 to 14 digits), then checks the MongoDB cache.
+4. If it is not cached, the server calls Open Food Facts (8 second timeout), normalises the record to our format, and stores it. A record with no usable data is treated as "not found" (404).
+5. If the user is logged in, their saved health profile is loaded from the database.
+6. The scoring module produces the rating, and for logged-in users the scan is saved to history.
+7. The client shows the result card. If the answer is 404, the client opens the label form (section 5).
 
-## 5. Scoring design
+## 5. Request flow: product not found
 
-Rating is deterministic. See PROGRESS_LOG.md "Key decisions". Rules: Nutri-Score base, NOVA adjustment, additives, organic bonus, personal adjustments (diabetes, blood pressure, heart, weight loss), and safety override (allergen or diet conflict gives 0 / "Avoid"). Weights to be cited and validated.
+1. The user photographs the nutrition table and ingredients, or types the values.
+2. Tesseract.js reads the photo in the browser (the photo never leaves the device). The server's parser converts the text to values (kJ to kcal, sodium to salt, comma decimals).
+3. The user checks and corrects every value in the form.
+4. `POST /api/custom-rate` validates the values (ranges, null versus 0) and rates the product.
+5. A user-entered product is flagged "allergen data unknown", so an allergic user always receives a warning.
+6. Nothing entered by the user is saved to the shared product cache.
 
-**AI never changes the number.** AI extracts data, estimates missing data, and explains the result.
+## 6. Scoring design
 
-## 6. Data model (draft)
+The rating is deterministic and never produced by an AI model.
 
-- **User:** email, passwordHash, healthProfile { conditions[], allergens[], vegetarian }
-- **ScanHistory:** userId, barcode, productSnapshot, scoreGeneral, scorePersonal, createdAt
-- **Product:** barcode, name, brand, ingredients, nutrition per 100 g, allergens, additives, labels, nutriScore, nova, source ("off" or "user"), confidence
+- **General score (0 to 100), the same for everyone.** Base from the Nutri-Score letter, refined inside the letter's range by the numeric Nutri-Score points (separate ranges for drinks). Fallbacks when there is no grade: estimate from sugar, saturated fat and salt, then NOVA only. Adjustments: NOVA group, additives (capped at -10), organic label. A confidence level (high, medium, low, none) is returned.
+- **Personal adjustments.** Diabetes (sugar), high blood pressure (salt), heart health (saturated fat), weight loss (calories). Missing data is reported as "unchecked", never guessed.
+- **Safety check.** Allergens, traces and vegetarian status give ok, warning or avoid. A direct conflict forces the final score to 0 ("Avoid"). Missing data gives a warning, never "ok".
+- **Insights.** Short plain-language "Watch out" and "Good points" lists built only from values we have.
+- **Display.** The score is shown as 0.0 to 5.0 (rounded down so it always agrees with the band). Bands: Excellent (80+), Good (60 to 79), Mediocre (40 to 59), Poor (20 to 39), Bad (under 20).
 
-## 7. Security (planned)
+## 7. Data model
 
-Password hashing (bcrypt), JWT auth, input validation, helmet, rate limiting, CORS allow-list, secrets in environment variables, API keys never exposed to the browser.
+- **Product (cache):** barcode (unique), name, brand, image, ingredients text, nutrition per 100 g (null when unknown), allergens, traces, diet tags, additives, labels, Nutri-Score letter and points, NOVA group, beverage flag, source.
+- **User:** email (unique), password hash, health profile (conditions, allergens, vegetarian).
+- **ScanHistory:** user, barcode, snapshot of what the user saw (name, brand, image, score, band, safety level), date. Indexed by user and date.
+- **SearchLog:** query text, automatically deleted after 24 hours (so repeated searches do not hit Open Food Facts).
 
-## 8. Deployment (planned)
+## 8. Security
 
-Client on Vercel, API on Render, database on MongoDB Atlas (free tiers). ML service on Render or exported to run inside the API.
+- Passwords: bcryptjs (salted, deliberately slow). The hash is never returned by any endpoint.
+- Sessions: JWT signed with a secret kept in the environment; an expired or invalid token is rejected (401) and the client logs out.
+- Access control: user id is taken from the verified token, never from the URL or request body.
+- Input: every request is validated; health profile fields use whitelists; user text is escaped before use in a database pattern.
+- Protection: helmet headers, CORS allow-list, 10 KB body limit, rate limits (general, login and signup, search), `Cache-Control: no-store` on API responses.
+- Privacy: label photos stay in the browser; public lists expose only aggregate counts and never who scanned.
+- Dependencies: `npm audit` run at each stage; only safe fixes applied.
 
-## 9. Known limitations
+## 9. Deployment (planned)
 
-Open Food Facts coverage for Indian products, OCR on curved packs and glare, mixed Hindi/English labels, estimate accuracy for ingredients-only products, community data quality. Rating is not medical advice.
+Client on Vercel, API on Render (set `trust proxy` so rate limits count real client addresses), database on MongoDB Atlas. Environment variables set in each dashboard (no secrets in the repository). The camera needs HTTPS, so the real-phone test happens on the deployed site. Installable app through a manifest and service worker.
+
+## 10. Known limitations
+
+Open Food Facts coverage of Indian products, community-entered and changing data, OCR accuracy on curved packs, glare and mixed Hindi and English labels, food limits reused for drinks, weights not yet backed by citations, and the fact that the rating is informational and not medical advice.
