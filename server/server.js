@@ -3,33 +3,18 @@ if (!process.env.JWT_SECRET) {
   console.error('JWT_SECRET is missing in .env');
   process.exit(1);
 }
-
-const express = require('express');
-app.set('trust proxy', 1);       // we run behind the host's proxy (needed for correct rate limiting)
+const { hasUsableData } = require('./services/hasUsableData');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const connectDB = require('./config/db');
-const Product = require('./models/Product');
-const User = require('./models/User');
-const ScanHistory = require('./models/ScanHistory');
-const normalizeProduct = require('./services/normalizeProduct');
-const { hasUsableData } = require('./services/hasUsableData');
-const { rateProduct } = require('./scoring/rate');
-const { optionalAuth } = require('./middleware/auth');
-
+const express = require('express');
 const app = express();
-const PORT = process.env.PORT || 5000;
-
+app.set('trust proxy', 1);       // we run behind the host's proxy (needed for correct rate limiting)
 app.use(helmet());                                       // safe security headers
 
 // Allow only our own frontend to call this API from a browser
-const allowedOrigins = [
-  process.env.CLIENT_ORIGIN,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-].filter(Boolean);
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173' }));
 
 app.use(express.json({ limit: '10kb' }));                // read JSON bodies, reject huge ones
 
@@ -51,22 +36,26 @@ const authLimiter = rateLimit({
   message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
 });
 
-app.use('/api', apiLimiter);
-app.use('/api/auth', authLimiter);
-
 // Never let browsers reuse API answers: ratings depend on the logged-in user
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
-
-// ---------- Routes ----------
+app.use('/api', apiLimiter);
+app.use('/api/auth', authLimiter);
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/profile', require('./routes/profile'));
 app.use('/api/history', require('./routes/history'));
+const PORT = process.env.PORT || 5000;
+const Product = require('./models/Product');
+const normalizeProduct = require('./services/normalizeProduct');
+const { rateProduct } = require('./scoring/rate');
+const { optionalAuth } = require('./middleware/auth');
+const User = require('./models/User');
+const ScanHistory = require('./models/ScanHistory');
 app.use('/api/custom-rate', require('./routes/customRate'));
 app.use('/api/parse-label', require('./routes/parseLabel'));
-app.use('/api/browse', require('./routes/browse'));
+app.use('/api/browse', require('./routes/browse'));       // search, top scanned, healthy picks
 
 app.get('/', (req, res) => {
   res.json({ message: 'Scanwise API is running' });
@@ -108,7 +97,7 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
       product = await Product.create(clean);
     }
 
-    // 3. Rate it (personalised if the user is logged in)
+    // Load the logged-in user's saved profile (null if anonymous)
     let profile = null;
     if (req.userId) {
       const user = await User.findById(req.userId);
@@ -134,7 +123,6 @@ app.get('/api/product/:barcode', optionalAuth, async (req, res) => {
         console.error('Could not save history:', error.message);
       }
     }
-
     res.json({ source, product, rating });
   } catch (error) {
     console.error('Product lookup error:', error.message, '| cause:', error.cause);
