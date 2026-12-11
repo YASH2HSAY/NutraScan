@@ -5,6 +5,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 const express = require('express');
+app.set('trust proxy', 1);       // we run behind the host's proxy (needed for correct rate limiting)
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');

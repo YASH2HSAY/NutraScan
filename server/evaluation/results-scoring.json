@@ -1,0 +1,495 @@
+{
+ "All products": {
+  "Nutrients only": {
+   "n": 330,
+   "noEstimate": 0,
+   "exact": "17.3%",
+   "withinOne": "67.6%",
+   "meanLetterError": "1.18",
+   "spearman": "0.82",
+   "majorityBaseline": "34.2%",
+   "confusion": [
+    [
+     0,
+     24,
+     78,
+     11,
+     0
+    ],
+    [
+     0,
+     0,
+     43,
+     16,
+     0
+    ],
+    [
+     0,
+     0,
+     16,
+     54,
+     0
+    ],
+    [
+     0,
+     0,
+     4,
+     37,
+     0
+    ],
+    [
+     0,
+     0,
+     2,
+     41,
+     4
+    ]
+   ]
+  },
+  "Nutrients plus NOVA": {
+   "n": 330,
+   "noEstimate": 0,
+   "exact": "26.7%",
+   "withinOne": "75.8%",
+   "meanLetterError": "0.98",
+   "spearman": "0.80",
+   "majorityBaseline": "34.2%",
+   "confusion": [
+    [
+     0,
+     51,
+     60,
+     2,
+     0
+    ],
+    [
+     0,
+     7,
+     43,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     47,
+     23,
+     0
+    ],
+    [
+     0,
+     0,
+     17,
+     24,
+     0
+    ],
+    [
+     0,
+     0,
+     9,
+     28,
+     10
+    ]
+   ]
+  },
+  "bandShift": {
+   "0": 267,
+   "1": 10,
+   "-1": 53
+  }
+ },
+ "Global": {
+  "Nutrients only": {
+   "n": 152,
+   "noEstimate": 0,
+   "exact": "19.7%",
+   "withinOne": "84.9%",
+   "meanLetterError": "0.95",
+   "spearman": "0.89",
+   "majorityBaseline": "25.7%",
+   "confusion": [
+    [
+     0,
+     14,
+     12,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     28,
+     11,
+     0
+    ],
+    [
+     0,
+     0,
+     11,
+     27,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     15,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     30,
+     4
+    ]
+   ]
+  },
+  "Nutrients plus NOVA": {
+   "n": 152,
+   "noEstimate": 0,
+   "exact": "32.9%",
+   "withinOne": "89.5%",
+   "meanLetterError": "0.78",
+   "spearman": "0.85",
+   "majorityBaseline": "25.7%",
+   "confusion": [
+    [
+     0,
+     20,
+     6,
+     0,
+     0
+    ],
+    [
+     0,
+     5,
+     28,
+     6,
+     0
+    ],
+    [
+     0,
+     0,
+     29,
+     9,
+     0
+    ],
+    [
+     0,
+     0,
+     9,
+     6,
+     0
+    ],
+    [
+     0,
+     0,
+     4,
+     20,
+     10
+    ]
+   ]
+  },
+  "bandShift": {
+   "0": 111,
+   "-1": 41
+  }
+ },
+ "India": {
+  "Nutrients only": {
+   "n": 178,
+   "noEstimate": 0,
+   "exact": "15.2%",
+   "withinOne": "52.8%",
+   "meanLetterError": "1.38",
+   "spearman": "0.74",
+   "majorityBaseline": "48.9%",
+   "confusion": [
+    [
+     0,
+     10,
+     66,
+     11,
+     0
+    ],
+    [
+     0,
+     0,
+     15,
+     5,
+     0
+    ],
+    [
+     0,
+     0,
+     5,
+     27,
+     0
+    ],
+    [
+     0,
+     0,
+     4,
+     22,
+     0
+    ],
+    [
+     0,
+     0,
+     2,
+     11,
+     0
+    ]
+   ]
+  },
+  "Nutrients plus NOVA": {
+   "n": 178,
+   "noEstimate": 0,
+   "exact": "21.3%",
+   "withinOne": "64.0%",
+   "meanLetterError": "1.16",
+   "spearman": "0.76",
+   "majorityBaseline": "48.9%",
+   "confusion": [
+    [
+     0,
+     31,
+     54,
+     2,
+     0
+    ],
+    [
+     0,
+     2,
+     15,
+     3,
+     0
+    ],
+    [
+     0,
+     0,
+     18,
+     14,
+     0
+    ],
+    [
+     0,
+     0,
+     8,
+     18,
+     0
+    ],
+    [
+     0,
+     0,
+     5,
+     8,
+     0
+    ]
+   ]
+  },
+  "bandShift": {
+   "0": 156,
+   "1": 10,
+   "-1": 12
+  }
+ },
+ "Foods only": {
+  "Nutrients only": {
+   "n": 277,
+   "noEstimate": 0,
+   "exact": "19.5%",
+   "withinOne": "75.8%",
+   "meanLetterError": "1.05",
+   "spearman": "0.89",
+   "majorityBaseline": "27.8%",
+   "confusion": [
+    [
+     0,
+     24,
+     53,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     41,
+     12,
+     0
+    ],
+    [
+     0,
+     0,
+     16,
+     46,
+     0
+    ],
+    [
+     0,
+     0,
+     4,
+     34,
+     0
+    ],
+    [
+     0,
+     0,
+     2,
+     41,
+     4
+    ]
+   ]
+  },
+  "Nutrients plus NOVA": {
+   "n": 277,
+   "noEstimate": 0,
+   "exact": "29.6%",
+   "withinOne": "85.2%",
+   "meanLetterError": "0.85",
+   "spearman": "0.86",
+   "majorityBaseline": "27.8%",
+   "confusion": [
+    [
+     0,
+     51,
+     26,
+     0,
+     0
+    ],
+    [
+     0,
+     7,
+     40,
+     6,
+     0
+    ],
+    [
+     0,
+     0,
+     43,
+     19,
+     0
+    ],
+    [
+     0,
+     0,
+     16,
+     22,
+     0
+    ],
+    [
+     0,
+     0,
+     9,
+     28,
+     10
+    ]
+   ]
+  },
+  "bandShift": {
+   "0": 217,
+   "1": 10,
+   "-1": 50
+  }
+ },
+ "Drinks only": {
+  "Nutrients only": {
+   "n": 53,
+   "noEstimate": 0,
+   "exact": "5.7%",
+   "withinOne": "24.5%",
+   "meanLetterError": "1.91",
+   "spearman": "0.68",
+   "majorityBaseline": "67.9%",
+   "confusion": [
+    [
+     0,
+     0,
+     25,
+     11,
+     0
+    ],
+    [
+     0,
+     0,
+     2,
+     4,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     8,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     3,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ]
+  },
+  "Nutrients plus NOVA": {
+   "n": 53,
+   "noEstimate": 0,
+   "exact": "11.3%",
+   "withinOne": "26.4%",
+   "meanLetterError": "1.66",
+   "spearman": "0.65",
+   "majorityBaseline": "67.9%",
+   "confusion": [
+    [
+     0,
+     0,
+     34,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     3,
+     3,
+     0
+    ],
+    [
+     0,
+     0,
+     4,
+     4,
+     0
+    ],
+    [
+     0,
+     0,
+     1,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   ]
+  },
+  "bandShift": {
+   "0": 50,
+   "-1": 3
+  }
+ }
+}

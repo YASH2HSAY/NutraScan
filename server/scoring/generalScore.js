@@ -1,6 +1,13 @@
 const NUTRI_BASE = { a: 88, b: 74, c: 56, d: 38, e: 20 };
-const NOVA_ADJUST = { 1: 6, 2: 0, 3: -3, 4: -10 };
+
+// Processing level (NOVA) scales the score instead of subtracting points,
+// so a low-scoring product is never pushed all the way to zero
+const NOVA_FACTOR = { 1: 1.10, 2: 1.0, 3: 0.95, 4: 0.85 };
 const NOVA_ONLY_BASE = { 1: 80, 2: 65, 3: 50, 4: 30 };
+
+const ADDITIVE_STEP = 0.02;     // each additive takes off 2 percent...
+const ADDITIVE_FLOOR = 0.90;    // ...but never more than 10 percent in total
+const ORGANIC_FACTOR = 1.03;
 
 // Traffic-light limits per 100 g (UK Food Standards Agency)
 const LIMITS = [
@@ -10,7 +17,6 @@ const LIMITS = [
 ];
 
 // Points range and score range for each Nutri-Score letter (2023 algorithm)
-// from/to = Nutri-Score points; top/bottom = our score at those ends
 const FOOD_RANGES = {
   a: { from: -15, to: 1,  top: 100, bottom: 80 },
   b: { from: 1,   to: 3,  top: 79,  bottom: 60 },
@@ -26,21 +32,6 @@ const BEVERAGE_RANGES = {
   e: { from: 10,  to: 30, top: 19,  bottom: 0 },
 };
 
-// Place a product inside its letter's score range using its Nutri-Score points.
-// Returns null when we cannot (so the caller falls back to the fixed letter value).
-function baseFromPoints(grade, points, isBeverage) {
-  if (!isNum(points)) return null;                 // no points: cannot refine
-  const range = (isBeverage ? BEVERAGE_RANGES : FOOD_RANGES)[grade];
-  if (!range) return null;                         // unknown letter
-
-  // How far through the points range is this product? 0 = best end, 1 = worst end
-  let t = (points - range.from) / (range.to - range.from);
-  t = Math.max(0, Math.min(1, t));                 // clamp: the letter always wins
-
-  // Move down the score range by that fraction, then round to a whole number
-  return Math.round(range.top - t * (range.top - range.bottom));
-}
-
 function bandFor(score) {
   if (score >= 80) return 'Excellent';
   if (score >= 60) return 'Good';
@@ -51,6 +42,17 @@ function bandFor(score) {
 
 const isNum = (v) => typeof v === 'number';
 
+// Place a product inside its letter's score range using its Nutri-Score points.
+// Returns null when we cannot (so the caller falls back to the fixed letter value).
+function baseFromPoints(grade, points, isBeverage) {
+  if (!isNum(points)) return null;
+  const range = (isBeverage ? BEVERAGE_RANGES : FOOD_RANGES)[grade];
+  if (!range) return null;
+  let t = (points - range.from) / (range.to - range.from);
+  t = Math.max(0, Math.min(1, t));                 // the letter always sets the range
+  return Math.round(range.top - t * (range.top - range.bottom));
+}
+
 // Estimate a base score from nutrition values when there is no Nutri-Score grade
 function estimateFromNutrition(n, breakdown) {
   let score = 65;
@@ -58,14 +60,14 @@ function estimateFromNutrition(n, breakdown) {
 
   for (const rule of LIMITS) {
     const value = n[rule.key];
-    if (!isNum(value)) continue;                 // missing data is skipped, not scored
+    if (!isNum(value)) continue;                   // missing data is skipped, not scored
     let points = 2, level = 'low';
     if (value > rule.high)      { points = -12; level = 'high'; }
     else if (value > rule.low)  { points = -4;  level = 'medium'; }
     score += points;
     breakdown.push(`${rule.label} ${value} g (${level}): ${points >= 0 ? '+' : ''}${points}`);
   }
-  if (isNum(n.fiber) && n.fiber >= 3)    { score += 4; breakdown.push(`Fibre ${n.fiber} g: +4`); }
+  if (isNum(n.fiber) && n.fiber >= 3)       { score += 4; breakdown.push(`Fibre ${n.fiber} g: +4`); }
   if (isNum(n.proteins) && n.proteins >= 8) { score += 4; breakdown.push(`Protein ${n.proteins} g: +4`); }
   return score;
 }
@@ -81,15 +83,14 @@ function generalScore(product) {
     const letter = product.nutriScore.toUpperCase();
     const fine = baseFromPoints(product.nutriScore, product.nutriScorePoints, product.isBeverage);
     if (fine !== null) {
-      score = fine;                                // refined: uses the points inside the letter
+      score = fine;
       breakdown.push(`Nutri-Score ${letter} (${product.nutriScorePoints} points): base ${score}`);
     } else {
-      score = NUTRI_BASE[product.nutriScore];      // fallback: fixed value for the letter
+      score = NUTRI_BASE[product.nutriScore];
       breakdown.push(`Nutri-Score ${letter}: base ${score}`);
     }
     confidence = 'high';
-  }
-   else if (LIMITS.some((rule) => isNum(n[rule.key]))) {
+  } else if (LIMITS.some((rule) => isNum(n[rule.key]))) {
     score = estimateFromNutrition(n, breakdown);
     confidence = 'medium';
   } else if (product.nova in NOVA_ONLY_BASE) {
@@ -102,25 +103,30 @@ function generalScore(product) {
              breakdown: ['Not enough data to rate this product'] };
   }
 
-  if (applyNova && product.nova in NOVA_ADJUST) {
-    const adj = NOVA_ADJUST[product.nova];
-    score += adj;
-    breakdown.push(`NOVA group ${product.nova}: ${adj >= 0 ? '+' : ''}${adj}`);
+  // Multiply the score and record the change in points (a factor of exactly 1 changes nothing)
+  function applyFactor(factor, label) {
+    if (factor === 1) return;
+    const before = score;
+    score = score * factor;
+    const change = Math.round(score) - Math.round(before);
+    breakdown.push(`${label}: ×${factor.toFixed(2)} (${change >= 0 ? '+' : ''}${change})`);
   }
 
-  const additives = product.additives || [];
-  const penalty = Math.min(additives.length * 2, 10);
-  if (penalty > 0) {
-    score -= penalty;
-    breakdown.push(`${additives.length} additives: -${penalty}`);
+  if (applyNova && NOVA_FACTOR[product.nova] !== undefined) {
+    applyFactor(NOVA_FACTOR[product.nova], `NOVA group ${product.nova}`);
+  }
+
+  const extras = (product.additives || []).length;
+  if (extras > 0) {
+    const factor = Math.max(ADDITIVE_FLOOR, 1 - ADDITIVE_STEP * extras);
+    applyFactor(factor, `${extras} additive${extras > 1 ? 's' : ''}`);
   }
 
   if ((product.labels || []).includes('en:organic')) {
-    score += 3;
-    breakdown.push('Organic: +3');
+    applyFactor(ORGANIC_FACTOR, 'Organic');
   }
 
-  score = Math.max(0, Math.min(100, score));
+  score = Math.max(0, Math.min(100, Math.round(score)));
   return { score, band: bandFor(score), confidence, breakdown };
 }
 

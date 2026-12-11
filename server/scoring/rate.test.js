@@ -9,14 +9,14 @@ const product = {
 
 test('not logged in: general score only', () => {
   const r = rateProduct(product, null);
-  expect(r.final.score).toBe(71);          // 74 - 3
+  expect(r.final.score).toBe(70);          // 74 x 0.95 = 70.3
   expect(r.personal).toBeNull();
   expect(r.safety).toBeNull();
 });
 
 test('diabetic user: personal score is lower', () => {
   const r = rateProduct(product, { conditions: ['diabetes'] });
-  expect(r.final.score).toBe(56);          // 71 - 15
+  expect(r.final.score).toBe(55);          // 70 - 15
 });
 
 test('milk-allergic user: score forced to 0 and band is Avoid', () => {
@@ -33,6 +33,6 @@ test('avoid still applies when there is not enough data to score', () => {
 
 test('warning keeps the score and reports the alert', () => {
   const r = rateProduct(product, { vegetarian: true, allergens: ['en:nuts'] });
-  expect(r.final.score).toBe(71);          // no conditions selected
-  expect(r.safety.level).toBe('ok');       // vegetarian confirmed, no nut data conflict
+  expect(r.final.score).toBe(70);
+  expect(r.safety.level).toBe('ok');
 });
